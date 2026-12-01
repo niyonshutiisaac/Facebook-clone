@@ -1,0 +1,96 @@
+# Facebook Clone production infrastructure.
+# Review and apply through Render Blueprint sync before resources are created.
+services:
+  - type: pserv
+    name: facebook-clone-mysql
+    runtime: image
+    image:
+      url: docker.io/library/mysql:8.0
+    region: frankfurt
+    plan: 0.5c-512mb
+    dockerCommand: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    disk:
+      name: mysql-data
+      mountPath: /var/lib/mysql
+      sizeGB: 10
+    envVars:
+      - key: MYSQL_ROOT_PASSWORD
+        generateValue: true
+      - key: MYSQL_DATABASE
+        value: facebook_clone
+      - key: MYSQL_USER
+        value: facebook
+      - key: MYSQL_PASSWORD
+        generateValue: true
+
+  - type: web
+    name: facebook-clone-api
+    runtime: docker
+    region: frankfurt
+    plan: 1c-2g
+    dockerfilePath: ./deploy/backend.Dockerfile
+    dockerContext: .
+    autoDeployTrigger: commit
+    healthCheckPath: /up
+    disk:
+      name: user-media
+      mountPath: /var/www/html/storage/app/public
+      sizeGB: 1
+    envVars:
+      - key: APP_NAME
+        value: Facebook Clone
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        generateValue: true
+      - key: APP_URL
+        value: https://facebook-clone-api.onrender.com
+      - key: LOG_LEVEL
+        value: warning
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_HOST
+        fromService:
+          name: facebook-clone-mysql
+          type: pserv
+          property: host
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_DATABASE
+        value: facebook_clone
+      - key: DB_USERNAME
+        value: facebook
+      - key: DB_PASSWORD
+        fromService:
+          name: facebook-clone-mysql
+          type: pserv
+          envVarKey: MYSQL_PASSWORD
+      - key: DB_READ_HOST
+        fromService:
+          name: facebook-clone-mysql
+          type: pserv
+          property: host
+      - key: DB_READ_PORT
+        value: "3306"
+      - key: CACHE_STORE
+        value: database
+      - key: SESSION_DRIVER
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: BROADCAST_DRIVER
+        value: log
+      - key: SCOUT_DRIVER
+        value: database
+      - key: FILESYSTEM_DISK
+        value: public
+      - key: MEDIA_DISK
+        value: local
+      - key: MAIL_MAILER
+        value: log
+      - key: SANCTUM_STATEFUL_DOMAINS
+        value: facebook-clone-rho-eight.vercel.app,facebook-clone-niyonshuti-isaacs-projects.vercel.app,facebook-clone-git-main-niyonshuti-isaacs-projects.vercel.app
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://facebook-clone-rho-eight.vercel.app,https://facebook-clone-niyonshuti-isaacs-projects.vercel.app,https://facebook-clone-git-main-niyonshuti-isaacs-projects.vercel.app
